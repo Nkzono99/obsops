@@ -32,10 +32,11 @@ obsops はデータを持ちません。大きなデータは解析ライブラ�
 |---|---|---|
 | project | `obsops.toml` のある directory | 1 つの研究テーマ |
 | topic | `analysis/<topic>/` | 1 つの問い。スクリプトと、いまの答えを書く `README.md` |
-| run | `runs/<topic>/<run_id>/` | 1 回の実行。`manifest.toml`、`out/`、`log/` |
+| run | `results/<topic>/<run_id>/` | 1 回の実行。`manifest.toml`、`out/`、`log/` |
 
 - run ID は `R{YYYYMMDD}-{NNNN}`（project 内で一意、不変）。
 - topic 名は小文字の英数字とハイフン。
+- 置き場所の名前は `results/` とする。「run」は 1 回の実行を指す語として CLI と ID に使い、directory は中身（解析の結果）で名付ける。解析ライブラリ側の全期間 fit run（Store の variant）や、runops project の `runs/`（シミュレーション）と区別するため。
 - 条件違いの比較は、別の run を作って `obso diff` で比べる。パラメータの直積展開（survey）は持たない。
 
 ## 4. ディレクトリ構成
@@ -50,7 +51,7 @@ obsops はデータを持ちません。大きなデータは解析ライブラ�
     <topic>/
       README.md            # 問い、いまの答え、根拠の run ID
       *.py                 # 解析スクリプト
-  runs/
+  results/
     <topic>/<run_id>/
       manifest.toml
       out/                 # 軽い出力（csv, json, png）と results.json
@@ -61,8 +62,8 @@ obsops はデータを持ちません。大きなデータは解析ライブラ�
     local.toml             # 計算機ごとの設定（git 管理外）
 ```
 
-git に入れるのは、設定、スクリプト、README、LOG、notes、および `runs/**/manifest.toml` と `runs/**/out/results.json` です。
-それ以外の `runs/` の中身と `.obsops/local.toml` は `.gitignore` で外します。
+git に入れるのは、設定、スクリプト、README、LOG、notes、および `results/**/manifest.toml` と `results/**/out/results.json` です。
+それ以外の `results/` の中身と `.obsops/local.toml` は `.gitignore` で外します。
 
 ## 5. `obsops.toml`
 
@@ -206,7 +207,7 @@ obsops.result("n_windows", 18234)
 ```
 
 - `obso run` の下では run の directory に書き、manifest に入力・出力・パラメータを記録する。
-- `python analysis/<topic>/x.py` と直接実行した場合は `runs/_scratch/<topic>/` に書き、manifest は作らない。書きかけの確認に使う。
+- `python analysis/<topic>/x.py` と直接実行した場合は `results/_scratch/<topic>/` に書き、manifest は作らない。書きかけの確認に使う。
 - `results.json` は `{ "<key>": { "value": …, "unit": "…" } }` の形。
 
 ## 8. CLI
@@ -260,7 +261,7 @@ obsops project は次を満たします。
 - `obso context --json` は `status_counts` を含む。
 - `LOG.md` は `## YYYY-MM-DD` 見出しで追記する。
 - `analysis/README.md` の `<!-- board -->` ブロックは runops project と同じ書式で、`対象 run` に run ID を書く。
-- 論文側は `runs/<topic>/<run_id>/out/` のファイルと `results.json` を読む。
+- 論文側は `results/<topic>/<run_id>/out/` のファイルと `results.json` を読む。
 
 hub 側では、member の判定に `obsops.toml` を加え、一括実行で `runo` と `obso` を呼び分ける変更が要ります。`hub auto` への対応は後の段階で扱います。
 
@@ -292,8 +293,6 @@ hub 側では、member の判定に `obsops.toml` を加え、一括実行で `r
 
 ## 14. 未決の点
 
-- `runs/` を topic と分けて置く構成（本案）と、`analysis/<topic>/runs/` に入れる構成のどちらにするか。
-- `obso run` を通さない素の実行を記録しない方針（本案）でよいか。
 - `manifest.toml` と `results.json` を git に入れる範囲（全 run か、引用された run だけか）。
 - イベント・標本の定義を `provider = "run"` の入力で足りるとするか、専用の単位を置くか。
 - sopran 側に必要な API（dataset ID と variant ID から場所と fingerprint を引く安定した入口）の形。
