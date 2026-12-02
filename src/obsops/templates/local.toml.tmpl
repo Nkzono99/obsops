@@ -1,0 +1,16 @@
+# この計算機だけの設定。git には入れない。
+
+# [python]
+# executable = "/path/to/venv/bin/python"   # 解析スクリプトを動かす Python（obsops が入っていること）
+
+# [sopran]
+# data_root = "/path/to/sopran_data"         # provider = "sopran" の Store。省略時は sopran の設定に従う
+
+# [roots]
+# external = "/path/to/external/data"        # provider = "file" の root
+
+# [slurm]
+# partition などは options に書く。setup は job.sh の中で Python を起動する前に実行される。
+# options = ["-p", "<partition>", "--rsc", "p=1:t=8:c=8:m=32G", "-t", "4:00:00"]
+# setup = ["source /path/to/venv/bin/activate"]
+# python = "python"

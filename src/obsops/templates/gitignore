@@ -1,0 +1,13 @@
+# >>> obsops managed
+# results/ は manifest.toml と out/results.json だけを git に入れる
+/results/**
+!/results/**/
+!/results/*/R*/manifest.toml
+!/results/*/R*/out/results.json
+/results/_scratch/
+/.obsops/local.toml
+/.obsops/ids/
+/.obsops/fingerprints.json
+__pycache__/
+.venv/
+# <<< obsops managed

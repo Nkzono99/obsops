@@ -1,0 +1,26 @@
+[project]
+name = $name_toml
+description = $description_toml
+# 実行時に版を記録するパッケージ（obsops と Python の版は常に記録される）
+track_packages = []
+
+# 入力の別名。スクリプトは obsops.data("<alias>") で引く。
+#
+# [data.fits]
+# provider = "sopran"        # sopran の Store: dataset と variant（任意で layer）
+# dataset = "models.experimental.kaguya.er.finite_bin_fits"
+# variant = "..."
+#
+# [data.sample]
+# provider = "run"           # 別の run の out/ のファイル
+# run = "R20261203-0001"
+# file = "sample.csv"
+#
+# [data.svm]
+# provider = "file"          # Store を通らないファイル。root は .obsops/local.toml の [roots]
+# root = "external"
+# path = "tsunakawa/svm.nc"
+
+[clean]
+# run ID の引用を探す追加の場所（論文リポジトリなど、project root からの相対パス）
+extra_paths = []
