@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from obsops import __version__, lineage, records, scaffold
+from obsops.checks import scan_file
 from obsops.project import TOPIC_RE, ObsopsError, Project, load, validate_topic
 from obsops.providers import resolve, validate_spec
 from obsops.runner import RunRequest, execute, interpreter, parse_set, submit
@@ -690,6 +691,19 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         seen[run_dir.name] = project.relative(run_dir)
     if not bad:
         report(True, f"run {len(seen)} 件の manifest")
+    if project.analysis_dir.is_dir():
+        scripts = sorted(path for path in project.analysis_dir.rglob("*.py") if path.is_file())
+        flagged = 0
+        for path in scripts:
+            findings = scan_file(path)
+            if findings:
+                flagged += 1
+                lines = ", ".join(str(finding.line) for finding in findings)
+                report(
+                    None, f"{project.relative(path)}: 入力を直接のパスで読んでいます（行 {lines}）"
+                )
+        if not flagged:
+            report(True, f"analysis/ のスクリプト {len(scripts)} 件に直接のパスはありません")
     for topic_dir in project.results_dir.iterdir() if project.results_dir.is_dir() else []:
         if topic_dir.is_dir() and topic_dir.name != "_scratch":
             try:

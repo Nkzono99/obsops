@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from obsops.api import ENV_RUN_DIR, ENV_SCOPE, ENV_SET
+from obsops.checks import scan_script
 from obsops.fingerprint import sha256_file, sha256_text
 from obsops.project import ObsopsError, Project, validate_topic
 from obsops.providers import sopran_data_root
@@ -89,6 +90,9 @@ def prepare(
         raise ObsopsError(f"--scope は {' / '.join(SCOPES)} のどちらかです")
     topic = validate_topic(request.topic) if request.topic else project.topic_for(script)
     relative_script = project.relative(script)
+    path_warnings = [
+        finding.message(project.relative(finding.path)) for finding in scan_script(script)
+    ]
     code = code_provenance(project, script, python)
 
     run_dir = allocate_run_dir(project, topic)
@@ -102,6 +106,7 @@ def prepare(
             "created_at": now_iso(),
             "parent": request.parent,
             "keep": False,
+            "warnings": path_warnings or None,
         },
         "command": {
             "script": relative_script,
@@ -122,6 +127,8 @@ def execute(project: Project, request: RunRequest) -> RunOutcome:
     """Run the script here, echoing its output, and record the run."""
     python = interpreter(project)
     run_dir, manifest = prepare(project, request, backend="local", python=python)
+    for warning in manifest["run"].get("warnings") or []:
+        print(f"obso: 注意: {warning}", file=sys.stderr, flush=True)
     return launch(project, run_dir, manifest, python=python, tee=True)
 
 
@@ -168,7 +175,8 @@ def launch(
     attempt["exit_code"] = exit_code
     manifest["run"]["status"] = status
 
-    warnings = _merge_session(run_dir, manifest)
+    found_before = [str(warning) for warning in manifest["run"].get("warnings") or []]
+    warnings = found_before + _merge_session(run_dir, manifest)
     if warnings:
         manifest["run"]["warnings"] = warnings
     write_manifest(run_dir, manifest)

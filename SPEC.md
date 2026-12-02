@@ -20,7 +20,7 @@ obsops はデータを持ちません。大きなデータは解析ライブラ�
 ## 2. 設計の原則
 
 1. **実行すれば記録が残る。** run を事前に作る手順を置かず、`obso run` の 1 コマンドで manifest まで書く。
-2. **入力は名前で引く。** スクリプトに絶対パスを書かず、別名から Store 経由で解決する。読んだ入力は自動で manifest に入る。
+2. **中身が変わりうる入力は名前で引く。** 人が名前を付けて作り直す可能性のあるデータ（fit の variant、文脈表など）は、別名から Store 経由で解決し、fingerprint を manifest に残す。解析ライブラリの通常の API で読む元データと自動 cache は、ライブラリの版の記録で再現できるものとして扱う（§7）。
 3. **結果は数値として残す。** 図や本文へ運ぶ値は `results.json` に単位付きで書き、run ID とキーで引く。
 4. **古くなった結果が分かる。** 入力の差し替えで影響を受ける run を機械的に列挙できる。
 5. **手数を増やさない。** 数分の解析に対して設定ファイルや状態管理を要求しない。
@@ -242,6 +242,10 @@ obsops.run_id()                                    # 記録中の run ID（素�
 - `obso run` の下では run の directory に書き、`session.json` 経由で runner に入力とパラメータを渡す。終了後に runner が manifest へ移す。
 - `python analysis/<topic>/x.py` と直接実行した場合は `results/_scratch/<topic>/` に書き、manifest は作らない。書きかけの確認に使う。
 - `--set` の値は JSON として読める形なら JSON、それ以外は文字列として渡り、`param()` が既定値の型に合わせる。合わなければエラーにする。
+- 入力の読み方は 2 通りに分ける。
+  - 人が名前を付けて作り直す可能性のあるデータは `obsops.data()` で読む。fingerprint が残り、作り直されたら `obso stale` に出る。
+  - 解析ライブラリの通常の API（sopran の `spn.kaguya` など）で読むのは、公開元の元データと、ライブラリが設定と入力の内容から ID を作る自動 cache だけにする。中身が変われば ID も変わるので、ライブラリの版（`[code.packages]`）とスクリプトの記録で再現できる。
+  - `obso run` と `obso doctor` は、スクリプトと同じ directory のモジュールの文字列リテラル（コメントと docstring は除く）から、絶対パスと Store の `variants/` へのパスを探して警告する。run の `warnings` に残るが、実行は止めない。
 - `results.json` は `{ "<key>": { "value": …, "unit": "…" } }` の形。NaN と無限大は `{"value": null, "nonfinite": "nan"}` として欠損と区別する。numpy の値は Python の値に直す。
 
 ## 8. CLI
@@ -316,7 +320,7 @@ hub 側では、member の判定に `obsops.toml` を加え、一括実行で `r
 `<!-- obsops:begin -->` から `<!-- obsops:end -->` までを obsops が管理し、project 固有の規則はその外に書きます。v0 の規則は次のとおりです。
 
 - 結論や図に使う解析は `obso run` で実行し、`--why` に目的を書く。
-- 入力は `obsops.data()` で引き、絶対パスを書かない。
+- 人が名前を付けて作り直す可能性のあるデータは `obsops.data()` で引く。ライブラリの API で読むのは元データと自動 cache だけにし、絶対パスや `variants/` へのパスを書かない。
 - まず `--scope quick` で確かめ、結論と数値は `full` の run から取る。
 - 条件を変えるときは `obso rerun` で新しい run を作り、`obso diff` で比べる。
 - 分かったことは topic の `README.md` に run ID と一緒に書き、経緯は `LOG.md` に追記する。
@@ -344,8 +348,9 @@ hub 側では、member の判定に `obsops.toml` を加え、一括実行で `r
 ## 14. 未決の点
 
 - topic をまたいで共有するコード（`analysis/_lib/` など）の置き場所と import の仕方。いまは topic 内に置くか、スクリプト側で `sys.path` を足す。
-- 解析ライブラリの通常の API（sopran の `spn.kaguya` や `View` など）で読んだ入力は、`obsops.data()` を通らないので記録されない。
-  ライブラリ側が `OBSOPS_RUN_DIR` を見て、読んだ dataset・variant を run に報告する仕組みを検討する。
+- 解析ライブラリの API で読んだ入力は記録しない（§7 の方針）。次のどちらかが起きたら、ライブラリ側が `OBSOPS_RUN_DIR` を見て、読んだ dataset・variant を run に報告する仕組みを作る。
+  - 人が名前を付けた product を、エージェントがライブラリの API 経由で読むことが多くなった。
+  - 古い入力に基づく結論が `obso stale` をすり抜けた。
 - イベント・標本の定義を `provider = "run"` の入力で足りるとするか、専用の単位を置くか。
 - sopran 側に置く API の形（dataset ID と variant ID から場所と fingerprint を引く安定した入口）。いまは `Store.dataset()` と `Store.dataset_path()` を使う。
 - hub の `runo list --all` / `--scratch` に当たるオプションを obsops に置くか、hub 側で呼び分けるか。

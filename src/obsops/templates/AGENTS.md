@@ -27,7 +27,11 @@ $description
 
 - 結論や図に使う解析は `obso run analysis/<topic>/<script>.py --why "<確かめたいこと>"` で実行する。
   `--why` には、結果を見て答えが決まる問いの形で目的を書く。
-- 入力は `obsops.data("<alias>")` で引き、スクリプトに絶対パスを書かない。新しい入力は `obso data pin` で別名にする。
+- 人が名前を付けて作り直す可能性のあるデータ（fit の variant、文脈表、採用した dataset など）は、
+  `obso data pin` で別名にして `obsops.data("<alias>")` で引く。fingerprint が記録され、作り直されたら `obso stale` に出る。
+- sopran などの通常の API で読んでよいのは、公開元の元データと、ライブラリが設定から自動で作る cache だけ。
+  これらはライブラリの版の記録で再現できる。
+- スクリプトに絶対パスや Store の `variants/` へのパスを書かない（`obso run` と `obso doctor` が警告する）。
 - パラメータは `obsops.param()`、出力ファイルは `obsops.out()`、本文や図に引用する数値は
   `obsops.result(key, value, unit=...)` で書く。単位のある量には必ず `unit` を付ける。
 - 新しいスクリプトや条件は、まず `--scope quick` で確かめる（スクリプトは `obsops.scope()` を見て部分集合に絞る）。

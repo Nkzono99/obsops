@@ -220,6 +220,39 @@ def test_list_brief_json_and_context(
     assert context["topics"]["t"]["runs"] == 1
 
 
+def test_direct_paths_are_flagged_but_docstrings_are_not(project: Path, write: Write) -> None:
+    write(
+        project / "analysis" / "p" / "helper.py",
+        '''
+        """Copied from /LARGE1/group/user/scripts/old.py (a docstring is not checked)."""
+        STORE = "F:/sopran_data"
+        ''',
+    )
+    script = write(
+        project / "analysis" / "p" / "direct.py",
+        """
+        import obsops
+        from pathlib import Path
+        # Path("/LARGE1/comment/is/ignored")
+        fits = Path("/LARGE1/group/user") / "models/kaguya/er/fits/variants" / "v1"
+        obsops.result("a", 1)
+        """,
+    )
+    from obsops.checks import scan_script
+
+    kinds = [(finding.path.name, finding.line, finding.kind) for finding in scan_script(script)]
+    assert kinds == [
+        ("direct.py", 4, "absolute"),
+        ("direct.py", 4, "variants"),
+        ("helper.py", 2, "absolute"),
+    ]
+    cli.main(["run", "analysis/p/direct.py", "--why", "直接のパスの警告"])
+    [run_id] = _run_ids(project)
+    warnings = _manifest(project, run_id)["run"]["warnings"]
+    assert len(warnings) == 3 and all("obsops.data()" in warning for warning in warnings)
+    assert cli.main(["doctor"]) == 0  # warnings, not failures
+
+
 def test_doctor_passes_on_fresh_project(project: Path) -> None:
     assert cli.main(["doctor"]) == 0
 

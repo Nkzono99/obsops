@@ -134,6 +134,7 @@ def result(key: str, value: Any, *, unit: str | None = None) -> None:
     session.results[key] = entry
     session.out_dir.mkdir(parents=True, exist_ok=True)
     write_json_atomic(session.out_dir / RESULTS, session.results)
+    session.save()  # tells the runner that the script used the API
 
 
 def store_output(
