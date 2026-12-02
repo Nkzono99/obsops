@@ -111,6 +111,7 @@ extra_paths = ["../papers/kaguya_er"]   # run ID の引用を探す追加の場�
 | `file` | `[roots]` の root（省略時は project root）と相対パス | ファイルは sha256、directory は中身の相対パスとサイズの一覧の sha256 |
 
 provider は差し替え可能な境界です。obsops の中核は sopran を import せず、`sopran` provider を使うときだけ読み込みます。
+CLI が別名を解決するとき（`doctor`、`data`、`stale`）も、解析ライブラリを使う provider は解析用 Python で解決します。CLI が別の Python で動いているときは、`python -m obsops._resolve` を子プロセスとしてまとめて呼びます。これで CLI もスクリプトと同じライブラリの版と Store を見ます。
 
 ### `.obsops/local.toml`（計算機ごと、git に入れない）
 

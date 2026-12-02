@@ -17,7 +17,7 @@ from typing import IO, Any
 from obsops.api import ENV_RUN_DIR, ENV_SCOPE, ENV_SET
 from obsops.checks import scan_script
 from obsops.fingerprint import sha256_file, sha256_text
-from obsops.project import ObsopsError, Project, validate_topic
+from obsops.project import ObsopsError, Project, interpreter, validate_topic
 from obsops.providers import sopran_data_root
 from obsops.records import (
     SCOPES,
@@ -59,25 +59,6 @@ def parse_set(items: list[str]) -> dict[str, Any]:
         except ValueError:
             overrides[key] = raw
     return overrides
-
-
-def interpreter(project: Project) -> str:
-    """Python that runs the scripts.
-
-    In order: ``.obsops/local.toml``, the project's ``.venv``, the user config, and the
-    Python running obsops.
-    """
-    configured = project.project_local.get("python", {}).get("executable")
-    if configured:
-        return str(configured)
-    for candidate in (".venv/Scripts/python.exe", ".venv/bin/python"):
-        path = project.root / candidate
-        if path.is_file():
-            return str(path)
-    configured = project.local.get("python", {}).get("executable")
-    if configured:
-        return str(configured)
-    return sys.executable
 
 
 # ---------------------------------------------------------------------------

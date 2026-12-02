@@ -11,15 +11,32 @@ obsops は、衛星観測データの解析研究を AI エージェントと進
 
 ## はじめる
 
+obsops は、解析スクリプトを動かす Python（sopran などが入った venv）に入れます。スクリプトが `import obsops` するためです。
+どこからでも `obso` を使いたい場合は、`uv tool` でも入れておきます。
+
 ```sh
-pip install git+https://github.com/Nkzono99/obsops   # 解析スクリプトを動かす Python に入れる
+/path/to/analysis-venv/bin/python -m pip install git+https://github.com/Nkzono99/obsops
+uv tool install git+https://github.com/Nkzono99/obsops   # 任意: どこからでも obso を使う
+```
+
+計算機ごとの既定値は、ユーザー設定に一度だけ書きます。Windows は `%APPDATA%\obsops\config.toml`、それ以外は `~/.config/obsops/config.toml` です。
+
+```toml
+[python]
+executable = "/path/to/analysis-venv/bin/python"   # 解析スクリプトを動かす Python
+
+[sopran]
+data_root = "/path/to/sopran_data"                  # provider = "sopran" の Store
+```
+
+```sh
 obso init my-analysis
 cd my-analysis
 obso data pin fits provider=sopran dataset=experimental.kaguya.er.finite_bin_fits variant=bb-default-kyoto
 obso doctor
 ```
 
-計算機ごとの設定（解析用 Python、Store の場所、Slurm のオプション）は `.obsops/local.toml` に書きます。
+project 固有の値は `.obsops/local.toml` に書きます。同じキーはユーザー設定より優先します。
 
 ## 解析を書いて実行する
 

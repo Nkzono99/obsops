@@ -17,7 +17,7 @@ from typing import Any
 
 from obsops.fingerprint import sha256_file
 from obsops.project import SCRATCH, ObsopsError, Project
-from obsops.providers import DataRef, resolve
+from obsops.providers import DataRef, resolve_all
 from obsops.records import TERMINAL, read_manifest, read_results, run_dirs
 
 RUN_REF_RE = re.compile(r"R\d{8}-\d{4}")
@@ -72,15 +72,11 @@ def stale(project: Project) -> list[Staleness]:
     """Check every completed run; return those that are stale, unverifiable or edited."""
     runs = load_runs(project)
     cited = citations(project, runs)
-    resolved: dict[str, DataRef | ObsopsError] = {}
+    # Every alias at once: library-backed ones go to the analysis Python in one call.
+    resolved: dict[str, DataRef | ObsopsError] = resolve_all(project)
     memo: dict[str, Staleness] = {}
 
     def current(alias: str) -> DataRef | ObsopsError:
-        if alias not in resolved:
-            try:
-                resolved[alias] = resolve(project, alias)
-            except ObsopsError as error:
-                resolved[alias] = error
         return resolved[alias]
 
     def check(run_id: str, visiting: frozenset[str]) -> Staleness:

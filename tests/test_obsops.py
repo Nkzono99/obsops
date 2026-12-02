@@ -258,7 +258,7 @@ def test_doctor_passes_on_fresh_project(project: Path) -> None:
 
 
 def test_user_config_supplies_machine_defaults(project: Path, tmp_path: Path) -> None:
-    from obsops.runner import interpreter
+    from obsops.project import interpreter
 
     user = tmp_path / "user-config.toml"
     user.write_text(
@@ -285,6 +285,26 @@ def test_user_config_supplies_machine_defaults(project: Path, tmp_path: Path) ->
         .replace("\\", "/")
         .startswith(str(project / ".venv").replace("\\", "/"))
     )  # a project .venv is more specific than the user config
+
+
+def test_library_aliases_resolve_with_the_analysis_python(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from obsops import providers
+
+    _pin_table(project)
+    here = providers.resolve(Project(project), "table")
+    # Pretend the "file" provider needs a library that only the analysis Python has.
+    monkeypatch.setattr(providers, "LIBRARY_PROVIDERS", frozenset({"file"}))
+    monkeypatch.setattr(providers, "_same_python", lambda python: False)
+    child = providers.resolve_all(Project(project))["table"]
+    assert isinstance(child, providers.DataRef)
+    assert (child.path, child.fingerprint, child.spec) == (here.path, here.fingerprint, here.spec)
+
+    local = project / ".obsops" / "local.toml"
+    local.write_text('[python]\nexecutable = "/no/such/python"\n', encoding="utf-8")
+    failed = providers.resolve_all(Project(project))["table"]
+    assert isinstance(failed, ObsopsError) and "/no/such/python" in str(failed)
 
 
 def test_sopran_data_root_reaches_the_script(project: Path, write: Write) -> None:

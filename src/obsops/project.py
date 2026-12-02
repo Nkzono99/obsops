@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import tomllib
 from dataclasses import dataclass
 from functools import cached_property
@@ -97,6 +98,25 @@ class Project:
             f"{script} から topic を決められません。"
             "analysis/<topic>/ に置くか、--topic で指定してください"
         )
+
+
+def interpreter(project: Project) -> str:
+    """Python that runs the scripts.
+
+    In order: ``.obsops/local.toml``, the project's ``.venv``, the user config, and the
+    Python running obsops.
+    """
+    configured = project.project_local.get("python", {}).get("executable")
+    if configured:
+        return str(configured)
+    for candidate in (".venv/Scripts/python.exe", ".venv/bin/python"):
+        path = project.root / candidate
+        if path.is_file():
+            return str(path)
+    configured = project.local.get("python", {}).get("executable")
+    if configured:
+        return str(configured)
+    return sys.executable
 
 
 def user_config_path() -> Path:

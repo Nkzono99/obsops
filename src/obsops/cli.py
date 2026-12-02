@@ -19,12 +19,13 @@ from obsops.project import (
     TOPIC_RE,
     ObsopsError,
     Project,
+    interpreter,
     load,
     user_config_path,
     validate_topic,
 )
-from obsops.providers import resolve, validate_spec
-from obsops.runner import RunRequest, execute, interpreter, parse_set, submit
+from obsops.providers import resolve_all, validate_spec
+from obsops.runner import RunRequest, execute, parse_set, submit
 from obsops.slurm import sync
 
 
@@ -434,13 +435,12 @@ def cmd_stale(args: argparse.Namespace) -> int:
 def cmd_data_list(args: argparse.Namespace) -> int:
     project = load()
     rows = []
-    for alias, spec in sorted(project.data_aliases.items()):
-        row: dict[str, Any] = {"alias": alias, **spec}
-        try:
-            ref = resolve(project, alias)
+    for alias, ref in resolve_all(project).items():
+        row: dict[str, Any] = {"alias": alias, **project.data_aliases[alias]}
+        if isinstance(ref, ObsopsError):
+            row.update({"ok": False, "error": str(ref)})
+        else:
             row.update({"path": str(ref.path), "fingerprint": ref.fingerprint, "ok": True})
-        except ObsopsError as error:
-            row.update({"ok": False, "error": str(error)})
         rows.append(row)
     if args.json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -494,11 +494,11 @@ def cmd_data_pin(args: argparse.Namespace) -> int:
         if before.get(key) != after.get(key)
     ]
     print(f"[data.{args.alias}] {'; '.join(changes) or '変更なし'}")
-    try:
-        ref = resolve(Project(project.root), args.alias)
+    ref = resolve_all(Project(project.root), [args.alias])[args.alias]
+    if isinstance(ref, ObsopsError):
+        print(f"  注意: この計算機では解決できません: {ref}")
+    else:
         print(f"  {ref.path}  [{ref.fingerprint[-12:]}]")
-    except ObsopsError as error:
-        print(f"  注意: この計算機では解決できません: {error}")
     if before and changes:
         print("  obso stale で影響を受ける run を確かめてください")
     return 0
@@ -674,12 +674,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         scaffold.has_gitignore_block(project.root) or None,
         ".gitignore の obsops 管理ブロック",
     )
-    for alias in sorted(project.data_aliases):
-        try:
-            ref = resolve(project, alias)
+    for alias, ref in resolve_all(project).items():
+        if isinstance(ref, ObsopsError):
+            report(None, f"data.{alias}: {ref}")
+        else:
             report(True, f"data.{alias}: {ref.path}")
-        except ObsopsError as error:
-            report(None, f"data.{alias}: {error}")
     seen: dict[str, str] = {}
     bad = 0
     for run_dir in records.run_dirs(project):

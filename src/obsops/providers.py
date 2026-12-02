@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from obsops.fingerprint import fingerprint_path, sha256_file
-from obsops.project import ObsopsError, Project
+from obsops.project import ObsopsError, Project, interpreter
 
 REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "sopran": ("dataset",),
     "run": ("run", "file"),
     "file": ("path",),
 }
+# Providers that import an analysis library and so resolve with the analysis Python.
+LIBRARY_PROVIDERS = frozenset({"sopran"})
 # Files that identify the content of a sopran dataset, in order of preference.
 _SOPRAN_IDENTITY_FILES = ("catalog.parquet", "dataset.json", "run.json")
 
@@ -63,6 +69,67 @@ def resolve(project: Project, alias: str) -> DataRef:
     path, fingerprint = _RESOLVERS[provider](project, alias, spec)
     recorded = {key: str(value) for key, value in spec.items() if key != "provider"}
     return DataRef(alias, provider, path, fingerprint, recorded)
+
+
+def resolve_all(
+    project: Project, aliases: list[str] | None = None
+) -> dict[str, DataRef | ObsopsError]:
+    """Resolve aliases as the analysis scripts would.
+
+    Providers backed by an analysis library (sopran) are resolved with the analysis Python,
+    in a child process when the CLI runs under another one, so that the CLI sees the same
+    library version and Store as the scripts. The others are resolved here.
+    """
+    names = sorted(project.data_aliases) if aliases is None else list(aliases)
+    python = interpreter(project)
+    here = _same_python(python)
+    results: dict[str, DataRef | ObsopsError] = {}
+    delegated: list[str] = []
+    for alias in names:
+        spec = project.data_aliases.get(alias, {})
+        if spec.get("provider") in LIBRARY_PROVIDERS and not here:
+            delegated.append(alias)
+            continue
+        try:
+            results[alias] = resolve(project, alias)
+        except ObsopsError as error:
+            results[alias] = error
+    if delegated:
+        results.update(_resolve_with(python, project, delegated))
+    return {alias: results[alias] for alias in names}
+
+
+def _same_python(python: str) -> bool:
+    # Compare without following links: a venv's python links to the base interpreter.
+    def normal(path: str) -> str:
+        return os.path.normcase(os.path.abspath(path))
+
+    return normal(python) == normal(sys.executable)
+
+
+def _resolve_with(
+    python: str, project: Project, aliases: list[str]
+) -> dict[str, DataRef | ObsopsError]:
+    command = [python, "-m", "obsops._resolve", str(project.root), *aliases]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as error:
+        failure = ObsopsError(f"解析用の Python（{python}）で別名を解決できません: {error}")
+        return dict.fromkeys(aliases, failure)
+    if completed.returncode != 0:
+        lines = completed.stderr.strip().splitlines()
+        reason = lines[-1] if lines else f"終了コード {completed.returncode}"
+        failure = ObsopsError(f"解析用の Python（{python}）で別名を解決できません: {reason}")
+        return dict.fromkeys(aliases, failure)
+    results: dict[str, DataRef | ObsopsError] = {}
+    for alias, entry in json.loads(completed.stdout).items():
+        if entry["ok"]:
+            results[alias] = DataRef(
+                alias, entry["provider"], Path(entry["path"]), entry["fingerprint"], entry["spec"]
+            )
+        else:
+            results[alias] = ObsopsError(entry["error"])
+    return results
 
 
 def sopran_data_root(project: Project) -> str | None:
