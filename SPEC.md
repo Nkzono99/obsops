@@ -131,7 +131,8 @@ python = "python"          # job の中で使う Python（省略時は [python] 
 # sbatch / sacct / squeue のコマンド名も変えられる
 ```
 
-- 解析用 Python は `[python] executable`、なければ project の `.venv`、なければ CLI 自身の Python の順に選ぶ。
+- 同じ形式のユーザー設定に、その計算機のすべての project に共通の値を書ける。場所は `OBSOPS_CONFIG`、なければ Windows で `%APPDATA%\obsops\config.toml`、それ以外で `$XDG_CONFIG_HOME/obsops/config.toml`（既定 `~/.config/obsops/config.toml`）。表ごとにキー単位で合わせ、同じキーは `.obsops/local.toml` が優先する。
+- 解析用 Python は、`.obsops/local.toml` の `[python] executable`、project の `.venv`、ユーザー設定の `[python] executable`、CLI 自身の Python の順に選ぶ。
 - 解析用 Python には obsops が入っている必要がある（スクリプトが `import obsops` する）。解析ライブラリの venv へ直接 `pip install` するのを標準とする（追加されるのは obsops と tomlkit だけ）。`obso doctor` が確かめる。
 - `[sopran] data_root` は provider の解決に使い、スクリプトにも `SOPRAN_DATA_ROOT` として渡す（環境変数が既にあればそちらを優先）。
 - 絶対パスとキュー名はこのファイルだけに置く。

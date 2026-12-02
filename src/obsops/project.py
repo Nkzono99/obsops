@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import tomllib
 from dataclasses import dataclass
@@ -27,10 +28,28 @@ class Project:
         return _read_toml(self.root / MARKER)
 
     @cached_property
-    def local(self) -> dict[str, Any]:
-        """Machine-specific settings: absolute roots, interpreter, queue names."""
+    def project_local(self) -> dict[str, Any]:
+        """``.obsops/local.toml`` alone."""
         path = self.local_path
         return _read_toml(path) if path.is_file() else {}
+
+    @cached_property
+    def local(self) -> dict[str, Any]:
+        """Machine-specific settings: absolute roots, interpreter, Store, queue names.
+
+        The user config (defaults for every project on this machine) is read first and
+        ``.obsops/local.toml`` overrides it key by key within each table.
+        """
+        path = user_config_path()
+        merged: dict[str, Any] = {}
+        sources = [_read_toml(path) if path.is_file() else {}, self.project_local]
+        for source in sources:
+            for key, value in source.items():
+                if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                    merged[key] = {**merged[key], **value}
+                else:
+                    merged[key] = value
+        return merged
 
     @property
     def name(self) -> str:
@@ -78,6 +97,21 @@ class Project:
             f"{script} から topic を決められません。"
             "analysis/<topic>/ に置くか、--topic で指定してください"
         )
+
+
+def user_config_path() -> Path:
+    """Settings shared by every project of this user on this machine.
+
+    ``OBSOPS_CONFIG`` names the file; otherwise ``%APPDATA%\\obsops\\config.toml`` on Windows
+    and ``$XDG_CONFIG_HOME/obsops/config.toml`` (``~/.config/obsops/config.toml``) elsewhere.
+    """
+    explicit = os.environ.get("OBSOPS_CONFIG")
+    if explicit:
+        return Path(explicit)
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "obsops" / "config.toml"
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "obsops" / "config.toml"
 
 
 def validate_topic(topic: str) -> str:

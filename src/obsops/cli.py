@@ -15,7 +15,14 @@ from typing import Any
 
 from obsops import __version__, lineage, records, scaffold
 from obsops.checks import scan_file
-from obsops.project import TOPIC_RE, ObsopsError, Project, load, validate_topic
+from obsops.project import (
+    TOPIC_RE,
+    ObsopsError,
+    Project,
+    load,
+    user_config_path,
+    validate_topic,
+)
 from obsops.providers import resolve, validate_spec
 from obsops.runner import RunRequest, execute, interpreter, parse_set, submit
 from obsops.slurm import sync
@@ -639,6 +646,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print(f"[{mark}] {message}")
 
     report(True, f"obsops.toml: {project.root / 'obsops.toml'}")
+    for label, path in (
+        ("計算機の設定", user_config_path()),
+        ("project の設定", project.local_path),
+    ):
+        state = "あり" if path.is_file() else "なし"
+        report(True, f"{label}: {path}（{state}）")
     python = interpreter(project)
     try:
         completed = subprocess.run(

@@ -257,6 +257,36 @@ def test_doctor_passes_on_fresh_project(project: Path) -> None:
     assert cli.main(["doctor"]) == 0
 
 
+def test_user_config_supplies_machine_defaults(project: Path, tmp_path: Path) -> None:
+    from obsops.runner import interpreter
+
+    user = tmp_path / "user-config.toml"
+    user.write_text(
+        '[python]\nexecutable = "/user/python"\n'
+        '[sopran]\ndata_root = "/user/store"\n'
+        '[roots]\next = "/user/ext"\nshared = "/user/shared"\n',
+        encoding="utf-8",
+    )
+    proj = Project(project)
+    # The project's local.toml wins key by key; other keys come from the user config.
+    assert proj.local["roots"]["ext"] != "/user/ext"
+    assert proj.local["roots"]["shared"] == "/user/shared"
+    assert proj.local["sopran"]["data_root"] == "/user/store"
+    assert interpreter(proj) == sys.executable  # set in the project's local.toml
+
+    (project / ".obsops" / "local.toml").write_text("", encoding="utf-8")
+    assert interpreter(Project(project)) == "/user/python"
+    (project / ".venv" / "Scripts").mkdir(parents=True)
+    (project / ".venv" / "bin").mkdir(parents=True)
+    (project / ".venv" / "Scripts" / "python.exe").write_text("")
+    (project / ".venv" / "bin" / "python").write_text("")
+    assert (
+        interpreter(Project(project))
+        .replace("\\", "/")
+        .startswith(str(project / ".venv").replace("\\", "/"))
+    )  # a project .venv is more specific than the user config
+
+
 def test_sopran_data_root_reaches_the_script(project: Path, write: Write) -> None:
     local = project / ".obsops" / "local.toml"
     local.write_text(

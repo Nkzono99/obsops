@@ -62,14 +62,21 @@ def parse_set(items: list[str]) -> dict[str, Any]:
 
 
 def interpreter(project: Project) -> str:
-    """Python that runs the scripts: local.toml, then the project's .venv, then this one."""
-    configured = project.local.get("python", {}).get("executable")
+    """Python that runs the scripts.
+
+    In order: ``.obsops/local.toml``, the project's ``.venv``, the user config, and the
+    Python running obsops.
+    """
+    configured = project.project_local.get("python", {}).get("executable")
     if configured:
         return str(configured)
     for candidate in (".venv/Scripts/python.exe", ".venv/bin/python"):
         path = project.root / candidate
         if path.is_file():
             return str(path)
+    configured = project.local.get("python", {}).get("executable")
+    if configured:
+        return str(configured)
     return sys.executable
 
 

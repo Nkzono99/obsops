@@ -13,6 +13,8 @@ from obsops import cli
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An initialised project whose scripts run with this interpreter."""
+    # Keep the real user config of the machine out of the tests.
+    monkeypatch.setenv("OBSOPS_CONFIG", str(tmp_path / "user-config.toml"))
     root = tmp_path / "proj"
     assert cli.main(["init", str(root), "--no-git", "--name", "demo"]) == 0
     (root / ".obsops" / "local.toml").write_text(
