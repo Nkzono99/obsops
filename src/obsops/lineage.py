@@ -145,7 +145,7 @@ def _spec_change(record: dict[str, Any], spec: dict[str, Any]) -> str:
 
 def citing_files(project: Project) -> list[Path]:
     files: list[Path] = []
-    for name in ("README.md", "LOG.md", "obsops.toml"):
+    for name in ("README.md", "LOG.md"):
         path = project.root / name
         if path.is_file():
             files.append(path)
@@ -182,6 +182,10 @@ def citations(project: Project, runs: dict[str, RunInfo] | None = None) -> dict[
         where = _display(project, path)
         for run_id in RUN_REF_RE.findall(text):
             add(run_id, where)
+    # obsops.toml is read for its aliases, not as text: its comments hold example IDs.
+    for alias, spec in project.data_aliases.items():
+        if spec.get("provider") == "run" and spec.get("run"):
+            add(str(spec["run"]), f"obsops.toml [data.{alias}]")
     for run_id, info in runs.items():
         if info.manifest["run"].get("keep"):
             add(run_id, "keep")

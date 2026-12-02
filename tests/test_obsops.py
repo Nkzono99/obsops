@@ -174,6 +174,9 @@ def test_run_provider_propagates_staleness(project: Path, write: Write) -> None:
     assert "指す先が変わった" in report[source].reasons[0]
     assert f"入力元 {source} が古い" in report[consumer].reasons[0]
     assert report[source].cited  # the alias and the consumer cite it
+    cited = lineage.citations(Project(project))
+    assert "obsops.toml [data.summary]" in cited[source]
+    assert consumer not in cited  # nothing cites the consumer
 
 
 def test_clean_keeps_cited_and_kept_runs(project: Path, write: Write) -> None:
@@ -322,6 +325,33 @@ def test_param_coercion(value: Any, default: Any, expected: Any) -> None:
 def test_param_coercion_rejects(value: Any, default: Any) -> None:
     with pytest.raises(ObsopsError):
         _coerce("p", value, default)
+
+
+def test_git_dirty_counts_code_not_records(project: Path, write: Write) -> None:
+    if subprocess.run(["git", "--version"], capture_output=True).returncode != 0:
+        pytest.skip("git がありません")
+
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+            cwd=project,
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-q")
+    write(project / "analysis" / "t" / "a.py", "import obsops\nobsops.result('a', 1)\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "init")
+    cli.main(["run", "analysis/t/a.py", "--why", "記録だけが増えた状態"])
+    (project / "LOG.md").write_text("## 2026-12-03\n- メモ\n", encoding="utf-8")
+    cli.main(["run", "analysis/t/a.py", "--why", "LOG と結果は dirty に数えない"])
+    write(project / "analysis" / "t" / "helper.py", "X = 1\n")
+    cli.main(["run", "analysis/t/a.py", "--why", "未追跡のヘルパーは数える"])
+    first, second, third = (_manifest(project, run)["code"] for run in _run_ids(project))
+    assert first["git_dirty"] is False and second["git_dirty"] is False
+    assert third["git_dirty"] is True and third["untracked"] == ["analysis/t/helper.py"]
+    assert first["script_tracked"] is True
 
 
 def test_gitignore_keeps_only_manifest_and_results(project: Path) -> None:

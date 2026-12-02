@@ -175,17 +175,27 @@ def launch(
     return RunOutcome(run_dir, status, exit_code, tuple(warnings))
 
 
+# Records, not code: changes here do not make the code differ from the commit.
+_NOT_CODE = (":(exclude)results", ":(exclude)notes", ":(exclude)LOG.md")
+
+
 def code_provenance(project: Project, script: Path, python: str) -> dict[str, Any]:
     code: dict[str, Any] = {"script_sha256": sha256_file(script)}
-    head = _git(project.root, "rev-parse", "HEAD")
+    root = project.root
+    head = _git(root, "rev-parse", "HEAD")
     if head is not None:
         code["git_commit"] = head
-        status = _git(project.root, "status", "--porcelain") or ""
-        code["git_dirty"] = bool(status)
-        if status:
-            diff = _git(project.root, "diff", "HEAD", "--binary") or ""
-            code["diff_sha256"] = sha256_text(diff)
-        tracked = _git(project.root, "ls-files", "--error-unmatch", str(script))
+        status = _git(root, "status", "--porcelain", "--untracked-files=no", "--", ".", *_NOT_CODE)
+        listed = _git(root, "ls-files", "--others", "--exclude-standard", "--", "analysis")
+        untracked = sorted(line for line in (listed or "").splitlines() if line)
+        code["git_dirty"] = bool(status) or bool(untracked)
+        if code["git_dirty"]:
+            diff = _git(root, "diff", "HEAD", "--binary", "--", ".", *_NOT_CODE) or ""
+            contents = "".join(f"{path}:{sha256_file(root / path)}\n" for path in untracked)
+            code["diff_sha256"] = sha256_text(diff + contents)
+        if untracked:
+            code["untracked"] = untracked
+        tracked = _git(root, "ls-files", "--error-unmatch", str(script))
         code["script_tracked"] = tracked is not None
     code.update(_interpreter_versions(python, project.tracked_packages))
     return code
