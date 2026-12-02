@@ -132,7 +132,7 @@ python = "python"          # job の中で使う Python（省略時は [python] 
 ```
 
 - 解析用 Python は `[python] executable`、なければ project の `.venv`、なければ CLI 自身の Python の順に選ぶ。
-- 解析用 Python には obsops が入っている必要がある（スクリプトが `import obsops` する）。`obso doctor` が確かめる。
+- 解析用 Python には obsops が入っている必要がある（スクリプトが `import obsops` する）。解析ライブラリの venv へ直接 `pip install` するのを標準とする（追加されるのは obsops と tomlkit だけ）。`obso doctor` が確かめる。
 - `[sopran] data_root` は provider の解決に使い、スクリプトにも `SOPRAN_DATA_ROOT` として渡す（環境変数が既にあればそちらを優先）。
 - 絶対パスとキュー名はこのファイルだけに置く。
 
@@ -344,7 +344,8 @@ hub 側では、member の判定に `obsops.toml` を加え、一括実行で `r
 ## 14. 未決の点
 
 - topic をまたいで共有するコード（`analysis/_lib/` など）の置き場所と import の仕方。いまは topic 内に置くか、スクリプト側で `sys.path` を足す。
-- 解析用 Python へ obsops を入れられない環境（共有 venv など）での扱い。試金石では `.pth` で共有 venv を読み取り参照する専用 venv を作った。
+- 解析ライブラリの通常の API（sopran の `spn.kaguya` や `View` など）で読んだ入力は、`obsops.data()` を通らないので記録されない。
+  ライブラリ側が `OBSOPS_RUN_DIR` を見て、読んだ dataset・variant を run に報告する仕組みを検討する。
 - イベント・標本の定義を `provider = "run"` の入力で足りるとするか、専用の単位を置くか。
 - sopran 側に置く API の形（dataset ID と variant ID から場所と fingerprint を引く安定した入口）。いまは `Store.dataset()` と `Store.dataset_path()` を使う。
 - hub の `runo list --all` / `--scratch` に当たるオプションを obsops に置くか、hub 側で呼び分けるか。
