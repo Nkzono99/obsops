@@ -226,21 +226,38 @@ def _start(project: Project, request: RunRequest, args: argparse.Namespace) -> i
 
 
 def _brief(project: Project, run_dir: Path, manifest: dict[str, Any]) -> dict[str, Any]:
+    """One run as runops-hub reads it; keys shared with ``runo list --brief`` mean the same."""
     run = manifest["run"]
     attempts = manifest.get("job", {}).get("attempts", [])
+    seconds = records.elapsed_seconds(manifest)
     return {
         "id": run["id"],
         "status": run["status"],
         "run_dir": project.relative(run_dir),
-        "label": f"{run['topic']}: {run['why']}",
+        "label": run["why"],
+        "case": run["topic"],
         "topic": run["topic"],
         "scope": run.get("scope", "full"),
         "why": run["why"],
         "created_at": run["created_at"],
-        "job_id": attempts[-1].get("job_id") if attempts else None,
-        "elapsed": records.elapsed_seconds(manifest),
+        "parent_run": run.get("parent") or "",
+        "job_id": str(attempts[-1].get("job_id", "")) if attempts else "",
+        "elapsed": _duration(seconds),
+        "elapsed_seconds": seconds,
         "keep": bool(run.get("keep")),
     }
+
+
+def _duration(seconds: float | None) -> str:
+    """``[D-]HH:MM:SS`` as Slurm (and ``runo list``) writes elapsed time; "" when unknown."""
+    if seconds is None:
+        return ""
+    total = int(seconds)
+    days, rest = divmod(total, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes, secs = divmod(rest, 60)
+    clock = f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return f"{days}-{clock}" if days else clock
 
 
 def cmd_list(args: argparse.Namespace) -> int:

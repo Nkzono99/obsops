@@ -308,13 +308,15 @@ obsops project は次を満たします。
 
 - root に `obsops.toml` がある。
 - run は `manifest.toml` を持つ directory で、ID は `R\d{8}-\d{4}`。
-- `obso list --brief --json` は run ごとに `id`、`status`、`run_dir`、`label`（topic と why）、`job_id`、`elapsed`（秒）を返す。
+- `obso list --brief --json` は run ごとに、`runo list --brief` と同じ意味のキーとして `id`、`status`、`run_dir`、`label`（why）、`case`（topic）、`job_id`、`elapsed`（Slurm と同じ `[D-]HH:MM:SS`）、`parent_run` を返す。秒は `elapsed_seconds`。
+- hub は `--all` / `--scratch` を obsops project には渡さない（`obso list` は全 run を出し、scratch run は無い）。
 - `obso context --json` は `status_counts` を含む。
 - `LOG.md` は `## YYYY-MM-DD` 見出しで追記する。
 - `analysis/README.md` の `<!-- board -->` ブロックは runops project と同じ書式で、`対象 run` に run ID を書く。図のパスは `analysis/` からの相対パス。
 - 論文側は `results/<topic>/<run_id>/out/` のファイルと `results.json` を読む。
 
-hub 側では、member の判定に `obsops.toml` を加え、一括実行で `runo` と `obso` を呼び分ける変更が要ります（段階 4）。
+runops-hub は `obsops.toml` のある directory を member として扱い、`./hub list`・`context`・`sync`・`doctor` で `obso` を呼びます（`update` は runops project だけ）。
+`./hub attach NAME PATH --desc ...` で加え、`./hub new NAME obsops --desc ...` で作ります。hub auto は runops project だけが対象です。
 
 ## 11. エージェント向けハーネス
 

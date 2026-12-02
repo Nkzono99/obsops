@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -212,8 +213,10 @@ def test_list_brief_json_and_context(
     capsys.readouterr()
     cli.main(["list", "--brief", "--json"])
     [row] = json.loads(capsys.readouterr().out)
-    assert {"id", "status", "run_dir", "label", "job_id", "elapsed"} <= set(row)
+    assert {"id", "status", "run_dir", "label", "case", "job_id", "elapsed"} <= set(row)
     assert row["run_dir"].startswith("results/t/R")
+    assert (row["label"], row["case"]) == ("一覧の確認", "t")
+    assert re.fullmatch(r"\d\d:\d\d:\d\d", row["elapsed"])  # as Slurm and runo list write it
     cli.main(["context", "--json"])
     context = json.loads(capsys.readouterr().out)
     assert context["status_counts"]["completed"] == 1
