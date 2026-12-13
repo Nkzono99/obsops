@@ -15,7 +15,7 @@ $description
 | 場所 | 中身 | git |
 |---|---|---|
 | `obsops.toml` | project の設定と入力の別名 `[data.<alias>]` | 入れる |
-| `.obsops/local.toml` | 計算機ごとの絶対パス、解析用 Python、Slurm 設定 | 入れない |
+| `.obsops/local.toml` | 計算機ごとの絶対パス、解析用 Python、Slurm 設定。全 project に共通の値はユーザー設定（場所は `obso doctor` が表示）にあり、同じキーはここが優先する | 入れない |
 | `analysis/<topic>/` | 1 つの問いのスクリプトと `README.md`（いまの答えと根拠の run ID） | 入れる |
 | `analysis/README.md` | hub の board に載る要約（`<!-- board -->` ブロック） | 入れる |
 | `results/<topic>/<run_id>/` | 1 回の実行。`manifest.toml`、`out/`、`log/` | `manifest.toml` と `out/results.json` |
