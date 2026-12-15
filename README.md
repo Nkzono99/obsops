@@ -84,6 +84,10 @@ uv run ruff check src tests
 uv run mypy
 ```
 
+## 変更と fork
+
+作者の研究基盤として開発しているため、Pull Request は受け付けていません。変えたいところがあれば fork して、自由に直して使ってください（Apache-2.0）。不具合の報告は issue で受け付けます。
+
 ## ライセンス
 
 [Apache-2.0](LICENSE)
